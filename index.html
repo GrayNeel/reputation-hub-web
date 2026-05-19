@@ -1,0 +1,1438 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Reputation Hub — A reputation system for Telegram groups</title>
+<meta name="description" content="A Telegram bot that lets group members upvote and downvote each other by replying. Streaks, leaderboards, milestones, and a silent mode." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap" />
+<style>
+/* ============================================================
+   Reputation Hub — Landing styles
+   ============================================================ */
+
+:root {
+  /* type */
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* accents (shared by themes) — pulled from the bot logo */
+  --brand-blue:  oklch(66% 0.17 245);  /* logo blue */
+  --brand-cyan:  oklch(74% 0.13 215);
+  --brand-green: oklch(72% 0.18 152);  /* logo green */
+  --up:    oklch(72% 0.18 152);        /* upvote = logo green */
+  --up-2:  oklch(65% 0.18 152);
+  --down:  oklch(68% 0.19 28);         /* coral, for downvote contrast */
+  --tg:    var(--brand-blue);
+  --brand-grad: linear-gradient(135deg, oklch(66% 0.17 245) 0%, oklch(72% 0.16 195) 45%, oklch(72% 0.18 152) 100%);
+
+  /* radii / spacing */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 26px;
+  --r-2xl: 32px;
+
+  /* shadows */
+  --shadow-1: 0 1px 0 rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.18);
+  --shadow-2: 0 2px 0 rgba(0,0,0,.06), 0 24px 60px -20px rgba(0,0,0,.30);
+}
+
+/* ---------- THEMES ---------- */
+html[data-theme="light"] {
+  --bg:        oklch(98.5% 0.005 90);
+  --bg-soft:   oklch(96% 0.006 90);
+  --bg-elev:   oklch(100% 0 0);
+  --bg-chat:   oklch(95% 0.008 230);
+  --bg-bub-in: oklch(100% 0 0);
+  --bg-bub-bot:oklch(95.5% 0.025 140);
+  --fg:        oklch(18% 0.018 260);
+  --fg-soft:   oklch(38% 0.014 260);
+  --fg-mute:   oklch(55% 0.012 260);
+  --line:      oklch(90% 0.008 260);
+  --line-soft: oklch(94% 0.005 260);
+  --kbd-bg:    oklch(96% 0.006 260);
+  --hl-bg:     oklch(92% 0.07 200);
+  --code-bg:   oklch(96% 0.008 260);
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --bg:        oklch(14% 0.012 260);
+  --bg-soft:   oklch(17% 0.014 260);
+  --bg-elev:   oklch(20% 0.015 260);
+  --bg-chat:   oklch(19% 0.013 260);
+  --bg-bub-in: oklch(24% 0.014 260);
+  --bg-bub-bot:oklch(26% 0.04 140);
+  --fg:        oklch(96% 0.006 90);
+  --fg-soft:   oklch(78% 0.008 260);
+  --fg-mute:   oklch(60% 0.012 260);
+  --line:      oklch(28% 0.012 260);
+  --line-soft: oklch(24% 0.012 260);
+  --kbd-bg:    oklch(24% 0.014 260);
+  --hl-bg:     oklch(35% 0.12 215);
+  --code-bg:   oklch(20% 0.015 260);
+  color-scheme: dark;
+}
+
+/* ---------- RESET / BASE ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-size: 16px;
+  line-height: 1.55;
+  text-wrap: pretty;
+  overflow-x: hidden;
+}
+a { color: inherit; text-decoration: none; }
+button { font-family: inherit; cursor: pointer; }
+.mono { font-family: var(--font-mono); font-feature-settings: "tnum" 1; }
+
+/* ---------- LAYOUT ---------- */
+.nav, .hero-inner, .features, .how, .community, .foot-inner {
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4vw, 48px);
+}
+
+/* ============================================================
+   NAV
+   ============================================================ */
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 18px;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  background: color-mix(in oklab, var(--bg) 78%, transparent);
+  border-bottom: 1px solid transparent;
+  transition: border-color .2s;
+}
+.nav.scrolled { border-color: var(--line); }
+
+.brand {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-weight: 700; letter-spacing: -0.01em;
+}
+.brand-mark {
+  display: inline-grid; place-items: center;
+  width: 32px; height: 32px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.brand-mark img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.brand-foot .brand-mark { width: 24px; height: 24px; border-radius: 7px; }
+
+.brand-name { font-size: 16px; }
+
+.nav-links {
+  display: flex; gap: 28px;
+  font-size: 14px; color: var(--fg-soft);
+}
+.nav-links a {
+  position: relative;
+  transition: color .15s;
+}
+.nav-links a:hover { color: var(--fg); }
+.nav-links a::after {
+  content: "";
+  position: absolute; left: 0; right: 0; bottom: -6px;
+  height: 2px; background: var(--up);
+  transform: scaleX(0); transform-origin: left;
+  transition: transform .25s;
+}
+.nav-links a:hover::after { transform: scaleX(1); }
+
+.nav-actions { display: flex; align-items: center; gap: 10px; }
+
+.theme-toggle {
+  width: 38px; height: 38px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+  color: var(--fg);
+  display: inline-grid; place-items: center;
+  transition: background .15s, transform .2s, border-color .15s;
+}
+.theme-toggle:hover { background: var(--bg-soft); border-color: var(--fg-mute); }
+.theme-toggle .icon-sun  { display: none; }
+.theme-toggle .icon-moon { display: block; }
+html[data-theme="dark"] .theme-toggle .icon-sun  { display: block; }
+html[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+
+/* ---------- BUTTONS ---------- */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-weight: 600; font-size: 14px;
+  border: 1px solid transparent;
+  transition: transform .15s, background .15s, color .15s, border-color .15s, box-shadow .2s;
+  white-space: nowrap;
+}
+.btn-lg { padding: 14px 22px; font-size: 15px; }
+.btn-primary {
+  background: var(--brand-grad);
+  background-size: 200% 200%;
+  background-position: 0% 50%;
+  color: white;
+  box-shadow: 0 10px 30px -10px color-mix(in oklab, var(--brand-blue) 70%, transparent);
+  transition: background-position .35s ease, transform .15s, box-shadow .2s;
+}
+.btn-primary:hover { transform: translateY(-1px); background-position: 100% 50%; box-shadow: 0 14px 36px -10px color-mix(in oklab, var(--brand-green) 60%, transparent); }
+.btn-ghost {
+  background: transparent;
+  color: var(--fg);
+  border-color: var(--line);
+}
+.btn-ghost:hover { border-color: var(--fg-mute); background: var(--bg-soft); }
+
+@media (max-width: 720px) {
+  .nav-links { display: none; }
+  .nav-cta { padding: 10px 14px; font-size: 13px; }
+}
+
+/* ============================================================
+   HERO
+   ============================================================ */
+.hero { padding-block: clamp(40px, 7vw, 90px) clamp(40px, 6vw, 80px); }
+.hero-inner {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: clamp(32px, 5vw, 72px);
+  align-items: center;
+}
+@media (max-width: 960px) {
+  .hero-inner { grid-template-columns: 1fr; }
+}
+
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--fg-soft);
+  margin-bottom: 24px;
+}
+.eyebrow .dot {
+  width: 7px; height: 7px; border-radius: 999px;
+  background: var(--up);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--up) 25%, transparent);
+  animation: pulse 1.8s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--up) 25%, transparent); }
+  50%      { box-shadow: 0 0 0 7px color-mix(in oklab, var(--up) 0%, transparent); }
+}
+
+.hero-title {
+  font-size: clamp(40px, 6.4vw, 80px);
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+  margin: 0 0 22px;
+}
+.hl {
+  background: linear-gradient(180deg, transparent 62%, var(--hl-bg) 62%);
+  padding-inline: 0.06em;
+}
+
+.hero-sub {
+  font-size: clamp(16px, 1.5vw, 19px);
+  color: var(--fg-soft);
+  max-width: 56ch;
+  margin: 0 0 32px;
+}
+
+.kbd {
+  display: inline-grid; place-items: center;
+  min-width: 1.4em; height: 1.4em;
+  padding: 0 .3em;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 0.85em;
+  transform: translateY(-1px);
+}
+.kbd.up   { background: color-mix(in oklab, var(--up) 22%, var(--bg-soft)); color: var(--up); border: 1px solid color-mix(in oklab, var(--up) 40%, transparent); }
+.kbd.down { background: color-mix(in oklab, var(--down) 22%, var(--bg-soft)); color: var(--down); border: 1px solid color-mix(in oklab, var(--down) 40%, transparent); }
+
+.kbd-sm {
+  display: inline-grid; place-items: center;
+  min-width: 1.25em; height: 1.25em;
+  padding: 0 .25em;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 0.8em;
+}
+.kbd-sm.up   { background: color-mix(in oklab, var(--up) 18%, transparent); color: var(--up); }
+.kbd-sm.down { background: color-mix(in oklab, var(--down) 18%, transparent); color: var(--down); }
+
+.hero-cta {
+  display: flex; flex-wrap: wrap; gap: 12px;
+  margin-bottom: 36px;
+}
+
+.hero-meta {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 20px;
+}
+.meta-item { display: flex; flex-direction: column; gap: 2px; }
+.meta-item strong { font-size: 14px; }
+.meta-item span { font-size: 12px; color: var(--fg-mute); font-family: var(--font-mono); }
+.meta-divider { width: 1px; height: 28px; background: var(--line); }
+@media (max-width: 520px) {
+  .meta-divider { display: none; }
+}
+
+/* ---------- HERO VISUAL: chat mock ---------- */
+.hero-visual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  max-width: 460px;
+  margin-inline: auto;
+  width: 100%;
+}
+
+/* Floating cards above/below the chat (no overlap, slight stagger) */
+.float-card {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+  position: relative;
+  z-index: 3;
+}
+.float-rep {
+  align-self: flex-end;
+  width: min(280px, 80%);
+  margin-right: -10px;
+  padding: 12px 14px;
+  animation: floatY 6s ease-in-out infinite;
+}
+.float-lb {
+  position: absolute;
+  top: -70px;
+  right: -40px;
+  width: 230px;
+  padding: 12px 14px 10px;
+  animation: floatY 6s ease-in-out infinite;
+  animation-delay: -3s;
+  z-index: 4;
+}
+@keyframes floatY {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+@media (max-width: 640px) {
+  .float-lb {
+    position: static;
+    width: 100%;
+    margin: 0;
+    animation: none;
+  }
+}
+
+/* Reputation summary card */
+.rep-head {
+  display: grid; grid-template-columns: 32px 1fr auto;
+  gap: 10px; align-items: center;
+  margin-bottom: 10px;
+}
+.rep-ava {
+  width: 32px; height: 32px; border-radius: 999px;
+  background: linear-gradient(135deg, oklch(60% 0.13 300), oklch(60% 0.16 350));
+  color: white; display: grid; place-items: center;
+  font-weight: 700; font-size: 13px;
+}
+.rep-name { font-size: 13px; font-weight: 600; }
+.rep-meta { font-size: 10px; color: var(--fg-mute); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 1px; }
+.rep-rank {
+  font-family: var(--font-mono);
+  font-size: 12px; font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--brand-grad);
+  color: white;
+}
+.rep-body {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+.rep-score { display: flex; flex-direction: column; }
+.rep-score-num {
+  font-size: 24px; font-weight: 700; letter-spacing: -0.02em;
+  background: var(--brand-grad);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  line-height: 1;
+}
+.rep-score-label { font-size: 10px; color: var(--fg-mute); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.08em; }
+.rep-delta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.delta-up { color: var(--up); font-weight: 700; font-size: 14px; }
+.delta-label { font-size: 10px; color: var(--fg-mute); text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* Main chat */
+.chat {
+  background: var(--bg-chat);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+  position: relative;
+  z-index: 2;
+  width: 100%;
+}
+.chat-head {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--line-soft);
+}
+.chat-avatar {
+  width: 38px; height: 38px; border-radius: 999px;
+  background: linear-gradient(135deg, oklch(58% 0.16 30), oklch(55% 0.18 50));
+  color: white; display: grid; place-items: center;
+  font-weight: 700; font-size: 13px; letter-spacing: 0.02em;
+}
+.chat-meta { flex: 1; min-width: 0; }
+.chat-title { font-weight: 600; font-size: 14px; }
+.chat-sub { font-size: 11px; color: var(--fg-mute); margin-top: 1px; }
+
+.chat-body {
+  display: flex; flex-direction: column;
+  justify-content: flex-end;
+  padding: 18px 16px 14px;
+  background: var(--bg-chat);
+  height: 480px;
+  overflow: hidden;
+}
+.chat-body > * + * { margin-top: 14px; }
+
+/* Conversation animation: hidden by default, JS reveals them in sequence */
+.chat-item {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity .35s ease, transform .35s ease;
+  will-change: opacity, transform;
+}
+.chat-item.shown { opacity: 1; transform: translateY(0); }
+.chat-item.exit  { opacity: 0; transform: translateY(-4px); transition: opacity .25s ease, transform .25s ease; }
+
+/* Typing indicator bubble */
+.typing-bub {
+  padding: 10px 14px;
+  display: inline-flex; gap: 5px; align-items: center;
+  background: var(--bg-bub-in);
+  border-radius: 4px 14px 14px 14px;
+}
+.typing-bub span {
+  width: 6px; height: 6px; border-radius: 999px;
+  background: var(--fg-mute);
+  animation: dot 1.2s infinite ease-in-out;
+}
+.typing-bub span:nth-child(2) { animation-delay: .15s; }
+.typing-bub span:nth-child(3) { animation-delay: .30s; }
+@keyframes dot {
+  0%, 60%, 100% { opacity: .3; transform: translateY(0); }
+  30%           { opacity: 1;   transform: translateY(-3px); }
+}
+
+.msg { display: flex; gap: 10px; }
+.ava {
+  width: 30px; height: 30px; border-radius: 999px;
+  background: oklch(60% 0.10 30); color: white;
+  display: grid; place-items: center;
+  font-size: 12px; font-weight: 700;
+  flex-shrink: 0;
+  margin-top: 4px;
+  overflow: hidden;
+}
+.ava-2 { background: linear-gradient(135deg, oklch(60% 0.13 300), oklch(60% 0.16 350)); }
+.ava-bot {
+  background: white;
+  padding: 0;
+}
+.ava-bot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.bub {
+  background: var(--bg-bub-in);
+  padding: 9px 12px 7px;
+  border-radius: 4px 14px 14px 14px;
+  font-size: 13.5px;
+  max-width: 86%;
+  position: relative;
+  line-height: 1.45;
+}
+.msg-name { font-size: 11.5px; font-weight: 600; color: var(--brand-cyan); margin-bottom: 2px; }
+.msg-name.name-elena { color: oklch(70% 0.15 320); }
+.msg-text { color: var(--fg); }
+.msg-time { font-size: 10px; color: var(--fg-mute); margin-top: 4px; text-align: right; }
+
+.msg-quote, .bot-quote {
+  display: flex; gap: 8px;
+  background: color-mix(in oklab, var(--brand-green) 8%, transparent);
+  padding: 6px 10px;
+  border-radius: 6px;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+.quote-bar {
+  width: 3px; border-radius: 2px;
+  background: var(--brand-green);
+  flex-shrink: 0;
+}
+.quote-bar-red { background: oklch(65% 0.18 25); }
+.bot-quote .quote-bar-red ~ div .quote-name { color: oklch(65% 0.18 25); }
+.quote-name { font-weight: 600; color: var(--brand-green); font-size: 11px; }
+.quote-name.red { color: oklch(65% 0.18 25); }
+.quote-text { color: var(--fg-soft); font-size: 12px; }
+
+.big-plus {
+  font-family: var(--font-mono);
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--up);
+  line-height: 1;
+  margin: 2px 0 4px;
+}
+
+/* Bot bubble — mirrors real bot output */
+.bot-bub {
+  background: var(--bg-bub-bot);
+  border: 1px solid color-mix(in oklab, var(--brand-cyan) 35%, transparent);
+  max-width: 90%;
+}
+.bot-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.bot-name { color: var(--brand-cyan); font-size: 12.5px; font-weight: 600; }
+.bot-tag {
+  font-size: 9px;
+  color: oklch(70% 0.13 220);
+  letter-spacing: 0.06em; text-transform: lowercase;
+  font-weight: 500;
+  opacity: 0.8;
+}
+.bot-line { color: var(--fg); font-size: 13px; margin-top: 3px; }
+.bot-line.muted { color: var(--fg-soft); font-size: 12.5px; font-style: italic; }
+.bot-line .emoji { display: inline-block; margin-right: 4px; }
+.bot-line .emoji-sm { display: inline-block; margin: 0 2px; }
+.mention { color: oklch(65% 0.18 25); font-weight: 500; }
+.bot-line strong { font-weight: 600; }
+
+.chat-input {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-elev);
+  border-top: 1px solid var(--line-soft);
+}
+.input-fake {
+  flex: 1;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 9px 14px;
+  font-size: 12px;
+  color: var(--fg-mute);
+}
+.send {
+  width: 34px; height: 34px; border-radius: 999px;
+  background: var(--brand-grad);
+  color: white;
+  display: grid; place-items: center;
+}
+
+/* Leaderboard card */
+.lb-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.lb-eyebrow { font-size: 10px; color: var(--fg-mute); letter-spacing: 0.02em; }
+.lb-pill {
+  font-size: 9px; padding: 2px 7px; border-radius: 4px;
+  background: var(--brand-grad);
+  color: white;
+  text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600;
+}
+.lb-row {
+  display: grid; grid-template-columns: 18px 22px 1fr auto;
+  gap: 8px; align-items: center;
+  padding: 5px 0;
+  font-size: 13px;
+}
+.lb-row + .lb-row { border-top: 1px solid var(--line-soft); }
+.lb-rank { color: var(--fg-mute); font-family: var(--font-mono); font-size: 11px; }
+.lb-medal { font-size: 14px; line-height: 1; }
+.lb-name { font-weight: 500; font-size: 13px; }
+.lb-score { color: var(--brand-green); font-weight: 600; font-size: 12px; }
+
+/* ============================================================
+   SECTION HEADS
+   ============================================================ */
+.section-head { margin-bottom: clamp(40px, 5vw, 64px); }
+.section-eyebrow {
+  font-size: 12px; color: var(--fg-mute);
+  display: inline-block; margin-bottom: 14px;
+  letter-spacing: 0.02em;
+}
+.section-head h2 {
+  font-size: clamp(28px, 4.2vw, 48px);
+  letter-spacing: -0.03em; line-height: 1.05;
+  margin: 0; font-weight: 700;
+  max-width: 22ch;
+}
+
+/* ============================================================
+   FEATURES
+   ============================================================ */
+.features { padding-block: clamp(60px, 8vw, 110px); border-top: 1px solid var(--line-soft); }
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 16px;
+}
+.feat {
+  grid-column: span 2;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 24px;
+  transition: transform .2s, border-color .2s, background .2s;
+}
+.feat:hover {
+  border-color: color-mix(in oklab, var(--up) 40%, var(--line));
+  transform: translateY(-2px);
+}
+.feat-wide { grid-column: span 6; }
+@media (min-width: 720px) {
+  .feat-wide { grid-column: span 6; }
+}
+@media (min-width: 960px) {
+  .feature-grid { grid-template-columns: repeat(6, 1fr); }
+  .feat { grid-column: span 2; }
+  .feat-wide { grid-column: span 6; }
+}
+@media (max-width: 720px) {
+  .feature-grid { grid-template-columns: 1fr; }
+  .feat, .feat-wide { grid-column: span 1; }
+}
+
+.feat-icon {
+  width: 42px; height: 42px; border-radius: var(--r-md);
+  background: color-mix(in oklab, var(--up) 18%, var(--bg-elev));
+  color: var(--up);
+  display: grid; place-items: center;
+  margin-bottom: 18px;
+  border: 1px solid color-mix(in oklab, var(--up) 25%, transparent);
+}
+.feat-icon.flame { color: var(--down); background: color-mix(in oklab, var(--down) 14%, var(--bg-elev)); border-color: color-mix(in oklab, var(--down) 25%, transparent); }
+
+.feat h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+.feat-wide h3 { font-size: 22px; }
+.feat p {
+  margin: 0;
+  color: var(--fg-soft);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.feat-wide p { font-size: 15px; max-width: 56ch; }
+
+.budget-vis {
+  margin-top: 22px;
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.budget-label {
+  font-size: 11px;
+  color: var(--fg-mute);
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+.budget-pips { display: flex; gap: 4px; flex: 1; }
+.pip {
+  width: 14px; height: 8px; border-radius: 2px;
+  background: var(--line);
+}
+.pip.used { background: var(--up); }
+.budget-count {
+  font-size: 12px; color: var(--fg-soft);
+}
+
+/* ============================================================
+   HOW IT WORKS
+   ============================================================ */
+.how {
+  padding-block: clamp(60px, 8vw, 110px);
+  border-top: 1px solid var(--line-soft);
+}
+.steps {
+  list-style: none;
+  margin: 0; padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  counter-reset: step;
+}
+@media (max-width: 860px) {
+  .steps { grid-template-columns: 1fr; }
+}
+
+.step {
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 28px;
+  display: flex; flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+.step-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+.step-num {
+  font-size: 13px;
+  color: var(--fg-mute);
+  letter-spacing: 0.05em;
+}
+.step-tag {
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--up) 14%, var(--bg-elev));
+  color: var(--up);
+  text-transform: uppercase; letter-spacing: 0.1em;
+  font-weight: 600;
+}
+
+.step h3 {
+  margin: 0 0 8px;
+  font-size: 20px; letter-spacing: -0.01em;
+  font-weight: 600;
+}
+.step > p {
+  margin: 0 0 24px;
+  color: var(--fg-soft); font-size: 14px;
+}
+.cmd {
+  background: var(--code-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.9em;
+  border: 1px solid var(--line);
+}
+
+.step-vis {
+  margin-top: auto;
+  padding: 18px;
+  border-radius: var(--r-md);
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  min-height: 96px;
+}
+
+/* Step 1: group card */
+.group-card {
+  display: flex; align-items: center; gap: 12px;
+}
+.g-avatar {
+  width: 36px; height: 36px; border-radius: 999px;
+  background: linear-gradient(135deg, var(--tg), oklch(60% 0.15 260));
+  color: white; display: grid; place-items: center;
+  font-weight: 700; font-size: 12px;
+}
+.g-info { flex: 1; min-width: 0; }
+.g-name { font-weight: 600; font-size: 14px; }
+.g-meta { font-size: 11px; color: var(--fg-mute); margin-top: 1px; }
+.g-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--up) 40%, transparent);
+  background: color-mix(in oklab, var(--up) 18%, transparent);
+  color: var(--up);
+  font-weight: 600; font-size: 12px;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.check { font-size: 14px; }
+
+/* Step 2: reply */
+.step-vis-reply { position: relative; padding: 22px 18px; }
+.reply-target {
+  display: inline-block;
+  background: var(--bg-bub-in);
+  padding: 6px 10px;
+  border-radius: 4px 12px 12px 12px;
+  font-size: 11px;
+  color: var(--fg-soft);
+  margin-bottom: 4px;
+  border-left: 2px solid var(--up);
+}
+.reply-line {
+  width: 1px; height: 18px;
+  background: var(--line);
+  margin: 0 0 6px 18px;
+}
+.reply-out {
+  background: color-mix(in oklab, var(--up) 14%, var(--bg-bub-in));
+  border: 1px solid color-mix(in oklab, var(--up) 30%, transparent);
+  padding: 4px 14px;
+  border-radius: 12px 4px 12px 12px;
+  display: inline-block;
+  margin-left: 36px;
+}
+.reply-out .big-plus { font-size: 22px; margin: 0; }
+
+/* Step 3: mini leaderboard */
+.step-vis-board { padding: 12px 14px; }
+.mini-row {
+  display: grid; grid-template-columns: 24px 1fr auto;
+  gap: 8px; align-items: center;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.mini-row + .mini-row { border-top: 1px solid var(--line-soft); }
+.mini-rank { font-family: var(--font-mono); color: var(--fg-mute); }
+.up-num { color: var(--up); font-weight: 600; font-size: 12px; }
+.hl-row {
+  margin: 0 -14px;
+  padding: 6px 14px;
+  background: color-mix(in oklab, var(--up) 8%, transparent);
+  border-top: 1px solid color-mix(in oklab, var(--up) 25%, transparent) !important;
+  border-bottom: 1px solid color-mix(in oklab, var(--up) 25%, transparent);
+}
+
+.how-cta {
+  margin-top: 48px;
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  justify-content: center;
+}
+.cta-note { font-size: 12px; color: var(--fg-mute); }
+
+/* ============================================================
+   COMMUNITY
+   ============================================================ */
+.community {
+  padding-block: clamp(40px, 6vw, 80px);
+}
+.comm-card {
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2xl);
+  padding: clamp(32px, 5vw, 56px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(28px, 4vw, 56px);
+  align-items: center;
+}
+@media (max-width: 860px) {
+  .comm-card { grid-template-columns: 1fr; }
+}
+.comm-copy h2 {
+  font-size: clamp(28px, 3.8vw, 40px);
+  letter-spacing: -0.03em; line-height: 1.05;
+  margin: 0 0 14px;
+  font-weight: 700;
+}
+.comm-copy p {
+  color: var(--fg-soft);
+  max-width: 44ch;
+  margin: 0;
+}
+.comm-links { display: flex; flex-direction: column; gap: 12px; }
+.comm-link {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 22px;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  transition: transform .15s, border-color .15s, background .15s;
+}
+.comm-link:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--up) 40%, var(--line));
+  background: color-mix(in oklab, var(--up) 5%, var(--bg-elev));
+}
+.comm-ico {
+  width: 44px; height: 44px;
+  border-radius: var(--r-md);
+  background: color-mix(in oklab, var(--up) 14%, transparent);
+  color: var(--up);
+  display: grid; place-items: center;
+}
+.comm-label { font-size: 10px; color: var(--fg-mute); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 2px; }
+.comm-handle { font-weight: 600; font-size: 16px; letter-spacing: -0.01em; }
+.comm-desc { font-size: 12px; color: var(--fg-soft); margin-top: 2px; }
+.comm-arrow { color: var(--fg-mute); font-size: 18px; }
+.comm-link:hover .comm-arrow { color: var(--up); }
+
+/* ============================================================
+   FOOTER
+   ============================================================ */
+.foot {
+  border-top: 1px solid var(--line-soft);
+  margin-top: 20px;
+}
+.foot-inner {
+  padding-block: 32px;
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 18px;
+}
+.brand-foot { font-size: 14px; }
+.foot-links { display: flex; gap: 22px; font-size: 13px; color: var(--fg-soft); }
+.foot-links a:hover { color: var(--up); }
+.foot-meta { font-size: 11px; color: var(--fg-mute); width: 100%; padding-top: 16px; border-top: 1px solid var(--line-soft); margin-top: 8px; }
+
+/* ============================================================
+   FOCUS / SELECTION
+   ============================================================ */
+:focus-visible {
+  outline: 2px solid var(--up);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+::selection { background: color-mix(in oklab, var(--up) 35%, transparent); color: var(--fg); }
+
+</style>
+</head>
+<body>
+
+<!-- ============== NAV ============== -->
+<header class="nav" aria-label="Primary">
+  <a class="brand" href="#top" aria-label="Reputation Hub home">
+    <span class="brand-mark" aria-hidden="true">
+      <img src="logo.png" alt="" />
+    </span>
+    <span class="brand-name">Reputation Hub</span>
+  </a>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="#features">Features</a>
+    <a href="#how">How it works</a>
+    <a href="#community">Community</a>
+  </nav>
+  <div class="nav-actions">
+    <button class="theme-toggle" type="button" aria-label="Toggle color theme" data-theme-toggle>
+      <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>
+      </svg>
+    </button>
+    <a class="btn btn-primary nav-cta" href="https://t.me/reputationListBot?startgroup=true" target="_blank" rel="noopener">
+      Add to group
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ============== HERO ============== -->
+<section class="hero">
+  <div class="hero-inner">
+    <div class="hero-copy">
+      <div class="eyebrow">
+        <span class="dot"></span>
+        <span class="mono">A Telegram bot · @reputationListBot</span>
+      </div>
+      <h1 class="hero-title">
+        Reputation,<br/>
+        earned in <span class="hl">replies</span>.
+      </h1>
+      <p class="hero-sub">
+        Reputation Hub lets your group hand out <span class="kbd up">+</span> and <span class="kbd down">−</span> by replying to a message. It tracks scores, streaks, and leaderboards — quietly if you want it that way.
+      </p>
+      <div class="hero-cta">
+        <a class="btn btn-primary btn-lg" href="https://t.me/reputationListBot?startgroup=true" target="_blank" rel="noopener">
+          Add to your group
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+        <a class="btn btn-ghost btn-lg" href="#how">See how it works</a>
+      </div>
+      <div class="hero-meta">
+        <div class="meta-item"><strong>Free</strong><span>no setup, no signup</span></div>
+        <div class="meta-divider"></div>
+        <div class="meta-item"><strong>2 languages</strong><span>English · Italiano</span></div>
+        <div class="meta-divider"></div>
+        <div class="meta-item"><strong>Silent mode</strong><span>distraction-free</span></div>
+      </div>
+    </div>
+
+    <!-- Chat mock -->
+    <div class="hero-visual" aria-hidden="true">
+      <!-- Main chat container -->
+      <div class="chat" role="img" aria-label="Telegram group conversation with Reputation Hub bot responses">
+        <div class="chat-head">
+          <div class="chat-avatar">DG</div>
+          <div class="chat-meta">
+            <div class="chat-title">Dev Garage</div>
+            <div class="chat-sub mono">1,204 members · online</div>
+          </div>
+        </div>
+
+        <div class="chat-body">
+          <!-- 1) Marco's original message -->
+          <div class="msg in chat-item" data-step="marco">
+            <div class="ava">M</div>
+            <div class="bub">
+              <div class="msg-name mono">Marco</div>
+              <div class="msg-text">Pushed the leaderboard pagination fix — finally works on mobile too 🎉</div>
+              <div class="msg-time mono">18:34</div>
+            </div>
+          </div>
+
+          <!-- 2) Typing indicator -->
+          <div class="msg in chat-item typing-row" data-step="typing">
+            <div class="ava ava-2">E</div>
+            <div class="bub typing-bub">
+              <span></span><span></span><span></span>
+            </div>
+          </div>
+
+          <!-- 3) Elena's reply with + -->
+          <div class="msg in chat-item" data-step="elena">
+            <div class="ava ava-2">E</div>
+            <div class="bub">
+              <div class="msg-quote">
+                <span class="quote-bar"></span>
+                <div>
+                  <div class="quote-name">Marco</div>
+                  <div class="quote-text">Pushed the leaderboard pagination fix…</div>
+                </div>
+              </div>
+              <div class="msg-name mono name-elena">Elena</div>
+              <div class="msg-text big-plus">+</div>
+              <div class="msg-time mono">18:36</div>
+            </div>
+          </div>
+
+          <!-- 4) Bot upvote confirmation -->
+          <div class="msg bot chat-item" data-step="bot">
+            <div class="ava ava-bot"><img src="logo.png" alt="" /></div>
+            <div class="bub bot-bub">
+              <div class="bot-head">
+                <span class="bot-name">Reputation Hub</span>
+                <span class="bot-tag mono">admin</span>
+              </div>
+              <div class="bot-quote">
+                <span class="quote-bar quote-bar-red"></span>
+                <div>
+                  <div class="quote-name red">Elena</div>
+                  <div class="quote-text mono">+</div>
+                </div>
+              </div>
+              <div class="bot-line"><span class="emoji">👍</span> You gave <strong>+1</strong> to <span class="mention">@marco</span>. Their reputation is now <strong>834</strong>.</div>
+              <div class="bot-line muted"><em>You have 8 upvotes left today.</em></div>
+              <div class="bot-line"><span class="emoji">👑</span> <strong>Milestone</strong></div>
+              <div class="msg-time mono">18:36</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chat-input">
+          <div class="input-fake mono">Reply with + or − to give reputation</div>
+          <div class="send">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-8-8 18-2-8-8-2Z"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating leaderboard (positioned over the top-right of the chat) -->
+      <div class="float-card float-lb">
+        <div class="lb-head">
+          <span class="mono lb-eyebrow">// leaderboard</span>
+          <span class="lb-pill mono">top 3</span>
+        </div>
+        <div class="lb-row">
+          <span class="lb-rank">1</span>
+          <span class="lb-medal">🥇</span>
+          <span class="lb-name">@elena</span>
+          <span class="lb-score mono">+1,284</span>
+        </div>
+        <div class="lb-row">
+          <span class="lb-rank">2</span>
+          <span class="lb-medal">🥈</span>
+          <span class="lb-name">@marco</span>
+          <span class="lb-score mono">+833</span>
+        </div>
+        <div class="lb-row">
+          <span class="lb-rank">3</span>
+          <span class="lb-medal">🥉</span>
+          <span class="lb-name">@yuki</span>
+          <span class="lb-score mono">+489</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============== FEATURES ============== -->
+<section class="features" id="features">
+  <div class="section-head">
+    <span class="mono section-eyebrow">// features</span>
+    <h2>Everything a group needs<br/>to keep score, fairly.</h2>
+  </div>
+
+  <div class="feature-grid">
+    <article class="feat feat-wide">
+      <div class="feat-icon">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 11V6a3 3 0 0 1 6 0v5"/>
+          <path d="M4 11h13l-1 8H5z"/>
+          <path d="M17 14h3v6h-3"/>
+        </svg>
+      </div>
+      <h3>Upvote &amp; downvote with a daily budget</h3>
+      <p>Members reply with <span class="kbd-sm up">+</span> or <span class="kbd-sm down">−</span> to give reputation. Each person gets a daily budget so karma stays meaningful, not spammed.</p>
+      <div class="budget-vis" aria-hidden="true">
+        <span class="budget-label mono">daily budget</span>
+        <div class="budget-pips">
+          <i class="pip used"></i><i class="pip used"></i><i class="pip used"></i>
+          <i class="pip used"></i><i class="pip used"></i><i class="pip used"></i>
+          <i class="pip used"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i>
+        </div>
+        <span class="mono budget-count">7 / 10</span>
+      </div>
+    </article>
+
+    <article class="feat">
+      <div class="feat-icon">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0V4Z"/>
+          <path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>
+        </svg>
+      </div>
+      <h3>Leaderboards</h3>
+      <p>Daily, weekly, monthly, and all-time rankings — every group has its own.</p>
+    </article>
+
+    <article class="feat">
+      <div class="feat-icon flame">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3s4 4 4 8a4 4 0 0 1-8 0c0-1.5.5-2.5 1-3 0 2 1 3 2 3 0-3-1-4 1-8Z"/>
+          <path d="M7 13a5 5 0 0 0 5 8 5 5 0 0 0 5-8"/>
+        </svg>
+      </div>
+      <h3>Streaks &amp; milestones</h3>
+      <p>Members earn badges for consistency and score milestones. Recognition that actually gets noticed.</p>
+    </article>
+
+    <article class="feat">
+      <div class="feat-icon">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 9v6h4l5 4V5L9 9H5Z"/>
+          <path d="m17 9 4 6M21 9l-4 6"/>
+        </svg>
+      </div>
+      <h3>Silent mode</h3>
+      <p>Hide public reply spam. The bot DMs voters privately and keeps the group clean.</p>
+    </article>
+
+    <article class="feat">
+      <div class="feat-icon">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.7A4 4 0 0 1 19 11c0 5.5-7 10-7 10Z"/>
+        </svg>
+      </div>
+      <h3>Donate reputation</h3>
+      <p>Out of daily votes? Spend points from your own score to keep recognizing great messages.</p>
+    </article>
+
+    <article class="feat">
+      <div class="feat-icon">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>
+        </svg>
+      </div>
+      <h3>Per-group stats</h3>
+      <p>Activity history, vote ratios, top contributors. Every group keeps its own books.</p>
+    </article>
+
+    <article class="feat">
+      <div class="feat-icon">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
+        </svg>
+      </div>
+      <h3>EN &amp; IT</h3>
+      <p>Full English and Italian support. Switch per group, no restart needed.</p>
+    </article>
+  </div>
+</section>
+
+<!-- ============== HOW IT WORKS ============== -->
+<section class="how" id="how">
+  <div class="section-head">
+    <span class="mono section-eyebrow">// how it works</span>
+    <h2>Three steps. No setup.</h2>
+  </div>
+
+  <ol class="steps">
+    <li class="step">
+      <div class="step-head">
+        <span class="step-num mono">01</span>
+        <span class="step-tag mono">add</span>
+      </div>
+      <h3>Add the bot to your group</h3>
+      <p>One tap, no config. Reputation Hub joins your group and listens for replies.</p>
+      <div class="step-vis step-vis-add">
+        <div class="group-card">
+          <div class="g-avatar">DG</div>
+          <div class="g-info">
+            <div class="g-name">Dev Garage</div>
+            <div class="g-meta mono">1,204 members</div>
+          </div>
+          <button class="g-btn" type="button">Added <span class="check">✓</span></button>
+        </div>
+      </div>
+    </li>
+
+    <li class="step">
+      <div class="step-head">
+        <span class="step-num mono">02</span>
+        <span class="step-tag mono">reply</span>
+      </div>
+      <h3>Reply with <span class="kbd-sm up">+</span> or <span class="kbd-sm down">−</span></h3>
+      <p>To give reputation, reply to any message with a single + or −. That's the entire command.</p>
+      <div class="step-vis step-vis-reply">
+        <div class="reply-target mono">"Just pushed the fix…"</div>
+        <div class="reply-line"></div>
+        <div class="reply-out"><span class="big-plus">+</span></div>
+      </div>
+    </li>
+
+    <li class="step">
+      <div class="step-head">
+        <span class="step-num mono">03</span>
+        <span class="step-tag mono">climb</span>
+      </div>
+      <h3>Watch the leaderboard</h3>
+      <p>Scores update live. Streaks build. Milestones unlock. Check rankings any time with <span class="cmd mono">/top</span>.</p>
+      <div class="step-vis step-vis-board">
+        <div class="mini-row"><span class="mini-rank">1</span><span>@elena</span><span class="mono up-num">+1,284</span></div>
+        <div class="mini-row hl-row"><span class="mini-rank">2</span><span>@marco</span><span class="mono up-num">+612 ↑</span></div>
+        <div class="mini-row"><span class="mini-rank">3</span><span>@yuki</span><span class="mono up-num">+489</span></div>
+      </div>
+    </li>
+  </ol>
+
+  <div class="how-cta">
+    <a class="btn btn-primary btn-lg" href="https://t.me/reputationListBot?startgroup=true" target="_blank" rel="noopener">
+      Add Reputation Hub
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+    <span class="cta-note mono">free · no signup · 30s to set up</span>
+  </div>
+</section>
+
+<!-- ============== COMMUNITY / FOOTER ============== -->
+<section class="community" id="community">
+  <div class="comm-card">
+    <div class="comm-copy">
+      <span class="mono section-eyebrow">// community</span>
+      <h2>Join the conversation.</h2>
+      <p>Follow updates on the official channel or jump into the community group to chat with other admins, request features, and report bugs.</p>
+    </div>
+    <div class="comm-links">
+      <a class="comm-link" href="https://t.me/infoReputationHub" target="_blank" rel="noopener">
+        <div class="comm-ico">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h3l3-7v5h6V4l3 7h3v9H3z"/><path d="M8 16h8"/></svg>
+        </div>
+        <div class="comm-text">
+          <div class="comm-label mono">channel</div>
+          <div class="comm-handle">@infoReputationHub</div>
+          <div class="comm-desc">News, releases, changelogs</div>
+        </div>
+        <span class="comm-arrow">↗</span>
+      </a>
+      <a class="comm-link" href="https://t.me/reputationhubgroup" target="_blank" rel="noopener">
+        <div class="comm-ico">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><path d="M2 20a7 7 0 0 1 14 0"/><circle cx="17" cy="7" r="2.5"/><path d="M14.5 13a5.5 5.5 0 0 1 8.5 4.5"/></svg>
+        </div>
+        <div class="comm-text">
+          <div class="comm-label mono">group</div>
+          <div class="comm-handle">@reputationhubgroup</div>
+          <div class="comm-desc">Chat, support, feature requests</div>
+        </div>
+        <span class="comm-arrow">↗</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot-inner">
+    <a class="brand brand-foot" href="#top">
+      <span class="brand-mark" aria-hidden="true">
+        <img src="logo.png" alt="" />
+      </span>
+      <span class="brand-name">Reputation Hub</span>
+    </a>
+    <div class="foot-links">
+      <a href="https://t.me/reputationListBot" target="_blank" rel="noopener">@reputationListBot</a>
+      <a href="https://t.me/infoReputationHub" target="_blank" rel="noopener">Channel</a>
+      <a href="https://t.me/reputationhubgroup" target="_blank" rel="noopener">Community</a>
+    </div>
+    <div class="foot-meta mono">© 2026 · GrayNeel · not affiliated with Telegram</div>
+  </div>
+</footer>
+
+<script>
+// ============================================================
+// Reputation Hub — Landing scripts
+// ============================================================
+
+(function () {
+  const root = document.documentElement;
+  const STORAGE_KEY = 'rh-theme';
+
+  // Load saved theme, fall back to system preference
+  function loadTheme() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  }
+
+  function setTheme(t) {
+    root.setAttribute('data-theme', t);
+    localStorage.setItem(STORAGE_KEY, t);
+  }
+
+  setTheme(loadTheme());
+
+  // Toggle button
+  document.querySelectorAll('[data-theme-toggle]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const cur = root.getAttribute('data-theme');
+      setTheme(cur === 'dark' ? 'light' : 'dark');
+    });
+  });
+
+  // Sticky nav border on scroll
+  const nav = document.querySelector('.nav');
+  const onScroll = () => {
+    if (!nav) return;
+    if (window.scrollY > 6) nav.classList.add('scrolled');
+    else nav.classList.remove('scrolled');
+  };
+  onScroll();
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  // Smooth-scroll for in-page links (already CSS, but ensure offset)
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
+    a.addEventListener('click', e => {
+      const id = a.getAttribute('href').slice(1);
+      if (!id) return;
+      const el = document.getElementById(id);
+      if (!el) return;
+      e.preventDefault();
+      const y = el.getBoundingClientRect().top + window.scrollY - 72;
+      window.scrollTo({ top: y, behavior: 'smooth' });
+    });
+  });
+
+  // -------- Chat conversation sequence --------
+  const reveal = (el) => el && el.classList.add('shown');
+  const hide   = (el) => el && el.classList.remove('shown');
+
+  function playChat() {
+    const body = document.querySelector('.chat-body');
+    if (!body) return;
+    const marco  = body.querySelector('[data-step="marco"]');
+    const typing = body.querySelector('[data-step="typing"]');
+    const elena  = body.querySelector('[data-step="elena"]');
+    const bot    = body.querySelector('[data-step="bot"]');
+    if (!marco) return;
+
+    // reset
+    [marco, typing, elena, bot].forEach(el => {
+      if (!el) return;
+      el.classList.remove('shown', 'exit');
+      el.style.display = '';
+    });
+    if (typing) typing.style.display = 'none';
+    if (elena)  elena.style.display  = 'none';
+    if (bot)    bot.style.display    = 'none';
+
+    // run
+    setTimeout(() => reveal(marco), 500);
+    setTimeout(() => {
+      typing.style.display = '';
+      requestAnimationFrame(() => requestAnimationFrame(() => reveal(typing)));
+    }, 1600);
+    setTimeout(() => {
+      typing.classList.add('exit');
+      hide(typing);
+    }, 2900);
+    setTimeout(() => {
+      typing.style.display = 'none';
+      elena.style.display = '';
+      bot.style.display = '';
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        reveal(elena);
+        reveal(bot);
+      }));
+    }, 3200);
+    // loop
+    setTimeout(playChat, 12000);
+  }
+
+  // Start when chat is in view (or right away if reduced motion)
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.querySelectorAll('.chat-item').forEach(el => el.classList.add('shown'));
+    const t = document.querySelector('[data-step="typing"]');
+    if (t) t.style.display = 'none';
+  } else {
+    const startWhenReady = () => playChat();
+    const target = document.querySelector('.chat-body');
+    if (target && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach(e => {
+          if (e.isIntersecting) { startWhenReady(); io.disconnect(); }
+        });
+      }, { threshold: 0.25 });
+      io.observe(target);
+    } else {
+      startWhenReady();
+    }
+  }
+})();
+
+</script>
+</body>
+</html>
